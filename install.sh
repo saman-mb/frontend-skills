@@ -1,69 +1,82 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
-SKILL="$ROOT/skills/ios-sim-driver"
 
-link() {
-  dest="$HOME/$1"
+link_skill() {
+  name="$1"
+  rel="$2"
+  dest="$HOME/$rel"
   mkdir -p "$(dirname "$dest")"
-  ln -sfn "$SKILL" "$dest"
+  ln -sfn "$ROOT/skills/$name" "$dest"
 }
 
-unlink() {
+unlink_skill() {
   dest="$HOME/$1"
   if [ -L "$dest" ]; then
     rm "$dest"
   fi
 }
 
-grok=".grok/skills/ios-sim-driver"
-agy=".gemini/config/skills/ios-sim-driver"
-claude=".claude/skills/ios-sim-driver"
-codex=".codex/skills/ios-sim-driver"
-cursor=".cursor/skills/ios-sim-driver"
-pi=".pi/agent/skills/ios-sim-driver"
-agents=".agents/skills/ios-sim-driver"
+link_into() {
+  prefix="$1"
+  link_skill ios-sim-driver "$prefix/ios-sim-driver"
+  link_skill ios-qa-loop "$prefix/ios-qa-loop"
+}
+
+unlink_from() {
+  prefix="$1"
+  unlink_skill "$prefix/ios-sim-driver"
+  unlink_skill "$prefix/ios-qa-loop"
+}
+
+grok=".grok/skills"
+agy=".gemini/config/skills"
+claude=".claude/skills"
+codex=".codex/skills"
+cursor=".cursor/skills"
+pi=".pi/agent/skills"
+agents=".agents/skills"
 
 case "${1:-}" in
   --grok)
-    link "$grok"
-    link "$agents"
+    link_into "$grok"
+    link_into "$agents"
     ;;
   --agy)
-    link "$agy"
+    link_into "$agy"
     ;;
   --claude)
-    link "$claude"
+    link_into "$claude"
     ;;
   --codex)
-    link "$codex"
-    link "$agents"
+    link_into "$codex"
+    link_into "$agents"
     ;;
   --cursor)
-    link "$cursor"
-    link "$agents"
+    link_into "$cursor"
+    link_into "$agents"
     ;;
   --pi)
-    link "$pi"
-    link "$agents"
+    link_into "$pi"
+    link_into "$agents"
     ;;
   --all)
-    link "$grok"
-    link "$agy"
-    link "$claude"
-    link "$codex"
-    link "$cursor"
-    link "$pi"
-    link "$agents"
+    link_into "$grok"
+    link_into "$agy"
+    link_into "$claude"
+    link_into "$codex"
+    link_into "$cursor"
+    link_into "$pi"
+    link_into "$agents"
     ;;
   --uninstall)
-    unlink "$grok"
-    unlink "$agy"
-    unlink "$claude"
-    unlink "$codex"
-    unlink "$cursor"
-    unlink "$pi"
-    unlink "$agents"
+    unlink_from "$grok"
+    unlink_from "$agy"
+    unlink_from "$claude"
+    unlink_from "$codex"
+    unlink_from "$cursor"
+    unlink_from "$pi"
+    unlink_from "$agents"
     ;;
   *)
     echo "usage: install.sh --grok|--agy|--claude|--cursor|--codex|--pi|--all|--uninstall" >&2
