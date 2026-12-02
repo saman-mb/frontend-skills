@@ -81,9 +81,15 @@ def main():
         require(claude, ["name", "description", "version", "skills"], "claude plugin")
         if claude.get("name") != PLUGIN or claude.get("version") != VERSION:
             fail("claude plugin name/version drifted")
-        if claude.get("skills") != "./skills/ios-sim-driver":
+        expected_skills = ["./skills/ios-sim-driver", "./skills/ios-qa-loop"]
+        if claude.get("skills") != expected_skills:
             fail("claude skills path drifted")
-        skill_dir("skills/ios-sim-driver")
+        for rel in expected_skills:
+            skill_dir(rel[2:])
+        qa_front = (ROOT / "skills" / "ios-qa-loop" / "SKILL.md").read_text()
+        qa_match = re.match(r"---\n(.*?)\n---", qa_front, re.S)
+        if not qa_match or "name: ios-qa-loop" not in qa_match.group(1):
+            fail("ios-qa-loop SKILL.md frontmatter name drifted")
 
     claude_market = load(".claude-plugin/marketplace.json")
     if claude_market:

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -32,12 +31,8 @@ def write_report(report: dict, path: str) -> None:
 
 
 def run(root: Path, base_ref: str, report_path: str, repo: Path | None = None) -> int:
-    # Human switch for a reviewed golden edit. There is no CLI flag.
-    allow_golden = os.environ.get("IOS_QA_ALLOW_GOLDEN_UPDATE") == "1"
-    if allow_golden:
-        print("ios-qa-gate: golden update override is on; case files stay locked", file=sys.stderr)
     try:
-        failures = qa_lib.check_integrity(root, base_ref, repo=repo, allow_golden=allow_golden)
+        failures = qa_lib.check_integrity(root, base_ref, repo=repo)
         scenarios: list[dict] = []
         if not failures:
             scale = qa_lib.timeout_scale()
@@ -57,7 +52,6 @@ def run(root: Path, base_ref: str, report_path: str, repo: Path | None = None) -
         integrity_failures=failures,
         scenarios=scenarios,
     )
-    report["golden_update"] = allow_golden
     write_report(report, report_path)
     total = report["summary"]["total"]
     passed = report["summary"]["passed"]

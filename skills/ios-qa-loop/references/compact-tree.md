@@ -7,6 +7,9 @@ That summary-first shape is the idea in `screen_mapper.py` from [conorluddy/ios-
 ```sh
 # from the ios-sim-driver skill, piped into this skill
 scripts/sim_driver.sh tree | python3 /path/to/ios-qa-loop/scripts/compact_tree.py
+
+# or a saved tree
+python3 /path/to/ios-qa-loop/scripts/compact_tree.py tree.json
 ```
 
 Default line:
@@ -27,4 +30,4 @@ Button "Continue" id=continue center=0.50,0.80
 | `IOS_QA_MAX_ELEMENTS` | Rows in the default output. Default 25 |
 | `IOS_QA_LABEL_MAX` | Characters kept from a label or identifier. Default 80 |
 
-Rows are controls that are hittable and enabled, and that have an identifier or an interactive type (button, text field, switch, cell, link, and the same family). A long static label with no identifier is dropped. The driver still has the full tree if you run `tree` again and pass `--raw`.
+Rows are controls that are hittable and enabled, and that have an identifier or an interactive type (button, text field, switch, cell, link, and the same family). `StaticText` is omitted, including a static label whose only handle is an identifier. The driver still has the full tree if you run `tree` again and pass `--raw`. Same input, same lines: rows sort by vertical center, then horizontal center.

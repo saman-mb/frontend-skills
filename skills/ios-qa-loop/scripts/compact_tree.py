@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 
@@ -124,6 +125,8 @@ def _keep(element: dict[str, Any]) -> bool:
     kind = _field(element, "type", "role", "elementType")
     identifier = _field(element, "identifier", "AXUniqueId", "id")
     label = _field(element, "label", "AXLabel", "name")
+    if "StaticText" in kind:
+        return False
     if not identifier and not label:
         return False
     if identifier:

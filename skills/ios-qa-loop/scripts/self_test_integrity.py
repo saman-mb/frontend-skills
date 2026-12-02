@@ -145,18 +145,54 @@ def check_scripts_are_generic() -> None:
             fail(f"{path.name} hardcodes {needle}")
 
 
+def run_compact(payload: object, *args: str, env: dict[str, str] | None = None, path: Path | None = None) -> subprocess.CompletedProcess[str]:
+    command = [sys.executable, str(COMPACT), *args]
+    if path is not None:
+        command.append(str(path))
+        proc = subprocess.run(command, capture_output=True, text=True, env=env)
+    else:
+        proc = subprocess.run(command, input=json.dumps(payload), capture_output=True, text=True, env=env)
+    if proc.returncode != 0:
+        fail(f"compact_tree {' '.join(args)} failed\n{proc.stderr}")
+    return proc
+
+
 def check_compact() -> None:
+    button = {
+        "type": "Button",
+        "label": "Continue",
+        "identifier": "continue",
+        "nx": 0.2,
+        "ny": 0.7,
+        "nw": 0.6,
+        "nh": 0.1,
+        "hittable": True,
+        "enabled": True,
+    }
+    lower = {
+        "type": "Button",
+        "label": "Back",
+        "identifier": "back",
+        "nx": 0.1,
+        "ny": 0.1,
+        "nw": 0.2,
+        "nh": 0.1,
+        "hittable": True,
+        "enabled": True,
+    }
     payload = {
         "screen": {"w": 393, "h": 852},
         "elements": [
+            button,
+            lower,
             {
-                "type": "Button",
-                "label": "Continue",
-                "identifier": "continue",
-                "nx": 0.2,
-                "ny": 0.7,
-                "nw": 0.6,
-                "nh": 0.1,
+                "type": "StaticText",
+                "label": "",
+                "identifier": "caption",
+                "nx": 0,
+                "ny": 0,
+                "nw": 1,
+                "nh": 0.05,
                 "hittable": True,
                 "enabled": True,
             },
@@ -173,18 +209,89 @@ def check_compact() -> None:
             },
         ],
     }
-    proc = subprocess.run(
-        [sys.executable, str(COMPACT)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
-        fail(proc.stderr)
+    proc = run_compact(payload)
     if "Continue" not in proc.stdout or "id=continue" not in proc.stdout:
         fail(f"compact output missing the button\n{proc.stdout}")
-    if len(proc.stdout) > len(json.dumps(payload)) or "xxxx" in proc.stdout:
-        fail("compact output kept the raw tree or the unlabeled static text")
+    if "caption" in proc.stdout or "xxxx" in proc.stdout:
+        fail(f"static text counted as interactive\n{proc.stdout}")
+    if "showing 2 of 2 interactive" not in proc.stdout:
+        fail(f"interactive count drifted\n{proc.stdout}")
+    if proc.stdout.index("id=back") > proc.stdout.index("id=continue"):
+        fail("rows are not ordered by center")
+    again = run_compact(payload)
+    if proc.stdout != again.stdout:
+        fail("compact output is not deterministic")
+
+    raw = json.dumps(payload) + "\n"
+    raw_proc = subprocess.run([sys.executable, str(COMPACT), "--raw"], input=raw, capture_output=True, text=True)
+    if raw_proc.returncode != 0 or raw_proc.stdout != raw:
+        fail("compact --raw did not echo the input")
+
+    parsed = json.loads(run_compact(payload, "--json").stdout)
+    shown_ids = [row["id"] for row in parsed["elements"]]
+    if shown_ids != ["back", "continue"] or parsed["total"] != 2:
+        fail(f"compact --json drifted: {parsed}")
+
+    framed = {
+        "screen": {"w": 100, "h": 200},
+        "elements": [
+            {
+                "type": "Button",
+                "label": "Go",
+                "identifier": "go",
+                "frame": {"x": 10, "y": 20, "w": 30, "h": 40},
+                "hittable": True,
+                "enabled": True,
+            }
+        ],
+    }
+    if "center=0.25,0.20" not in run_compact(framed).stdout:
+        fail(f"frame fallback missed the center\n{run_compact(framed).stdout}")
+
+    capped = os.environ.copy()
+    capped["IOS_QA_MAX_ELEMENTS"] = "1"
+    capped_out = run_compact(payload, env=capped).stdout
+    if "showing 1 of 2 interactive" not in capped_out or "… 1 more" not in capped_out:
+        fail(f"cap failed\n{capped_out}")
+
+    tree = Path(tempfile.mkdtemp(prefix="ios-qa-tree-")) / "tree.json"
+    tree.write_text(json.dumps(payload), encoding="utf-8")
+    try:
+        filed = subprocess.run([sys.executable, str(COMPACT), str(tree)], capture_output=True, text=True)
+    finally:
+        shutil.rmtree(tree.parent, ignore_errors=True)
+    if filed.returncode != 0 or "id=continue" not in filed.stdout:
+        fail(f"file argument failed\n{filed.stderr}\n{filed.stdout}")
+
+
+def check_no_override() -> None:
+    banned = ("ALLOW_GOLDEN", "allow-golden-update", "allow_golden", "write-manifest", "write_manifest")
+    for path in SCRIPT.glob("*"):
+        if path.name == "self_test_integrity.py" or not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for word in banned:
+            if word in text:
+                fail(f"{path.name} still has {word}")
+
+
+def check_device_listing() -> None:
+    empty = Path(tempfile.mkdtemp(prefix="ios-qa-xcrun-"))
+    try:
+        stub = empty / "xcrun"
+        stub.write_text("#!/bin/sh\nprintf '%s\\n' 'Name Hostname Identifier State' '---- -------- ---------- -----'\n", encoding="utf-8")
+        stub.chmod(0o755)
+        env = os.environ.copy()
+        env["PATH"] = str(empty) + os.pathsep + env.get("PATH", "")
+        missing = subprocess.run([str(DEVICE), "--require"], capture_output=True, text=True, env=env)
+        if missing.returncode == 0 or "no device listed" not in missing.stdout + missing.stderr:
+            fail(f"--require accepted an empty device list\n{missing.stdout}\n{missing.stderr}")
+        stub.write_text("#!/bin/sh\nprintf '%s\\n' 'iPhone host ABCDE-123 connected iPhone'\n", encoding="utf-8")
+        listed = subprocess.run([str(DEVICE), "--require"], capture_output=True, text=True, env=env)
+        if listed.returncode != 0:
+            fail(f"--require rejected a listed device\n{listed.stdout}\n{listed.stderr}")
+    finally:
+        shutil.rmtree(empty, ignore_errors=True)
 
 
 def check_llm_config() -> None:
@@ -241,9 +348,11 @@ def check_example_gate() -> None:
 
 def main() -> int:
     check_scripts_are_generic()
+    check_no_override()
     check_compact()
     check_llm_config()
     check_device_scale()
+    check_device_listing()
 
     repo = Path(tempfile.mkdtemp(prefix="ios-qa-self-test-"))
     try:
@@ -341,6 +450,87 @@ def main() -> int:
         expect_ok(run_check(repo, qa), "appended case file")
 
         restore(repo)
+        write_json(
+            qa / "cases" / "blank.json",
+            {"id": "blank", "title": "No assertions", "assertions": [], "end_state": {}, "tool_calls": []},
+        )
+        expect_fail(run_check(repo, qa), "empty assertions", "empty assertions cases/blank.json id=blank")
+
+        restore(repo)
+        outside = repo.parent / f"outside-{repo.name}.json"
+        outside.write_text('{"id":"linked","assertions":[{"path":"n","op":"eq","value":1}]}\n', encoding="utf-8")
+        try:
+            (qa / "cases" / "linked.json").symlink_to(outside)
+            expect_fail(run_check(repo, qa), "symlink", "symlink escapes the repo cases/linked.json")
+        finally:
+            outside.unlink(missing_ok=True)
+
+        restore(repo)
+        golden = json.loads((qa / "golden" / "hand.json").read_text(encoding="utf-8"))
+        golden["assertions"] = []
+        golden["end_state"] = {}
+        write_json(qa / "golden" / "hand.json", golden)
+        manifest = json.loads((qa / "manifest.json").read_text(encoding="utf-8"))
+        manifest["files"]["golden/hand.json"] = qa_lib.sha256_bytes((qa / "golden" / "hand.json").read_bytes())
+        write_json(qa / "manifest.json", manifest)
+        env = os.environ.copy()
+        env["IOS_QA_ALLOW_GOLDEN_UPDATE"] = "1"
+        overridden = subprocess.run(
+            [sys.executable, str(GATE), "--root", str(qa), "--base-ref", "HEAD", "--report", str(repo / "report.json")],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        if overridden.returncode == 0:
+            fail("golden override env var turned the gate green")
+        expect_fail(run_check(repo, qa), "emptied golden", "golden set changed")
+        rejected = run_check(repo, qa, "--allow-golden-update", "--write-manifest")
+        if rejected.returncode != 2:
+            fail(f"override flags still accepted\n{rejected.stderr}")
+
+        base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+        restore(repo)
+        new_case = {
+            "id": "new-one",
+            "title": "Merged later",
+            "assertions": [{"path": "n", "op": "eq", "value": 4}],
+            "end_state": {"n": 4},
+            "tool_calls": [{"tool": "tree"}],
+        }
+        write_json(qa / "cases" / "new-one.json", new_case)
+        expect_ok(run_check(repo, qa), "pull request adds a case")
+        git(repo, "add", "qa")
+        git(repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "merge case without a digest")
+        expect_ok(run_check(repo, qa), "next gate after merge without a digest")
+        merged = subprocess.run(
+            [sys.executable, str(GATE), "--root", str(qa), "--base-ref", "HEAD", "--report", str(repo / "merged.json")],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+        )
+        expect_ok(merged, "gate after merge without a digest")
+        keep_case = load_keep(qa)
+        keep_case["assertions"][0] = {"path": "count", "op": "exists"}
+        write_json(qa / "cases" / "keep.json", keep_case)
+        expect_fail(run_check(repo, qa), "weaken after merge", "loosened assertion")
+
+        git(repo, "reset", "--hard", base)
+        write_json(qa / "cases" / "new-one.json", new_case)
+        manifest = json.loads((qa / "manifest.json").read_text(encoding="utf-8"))
+        manifest["files"]["cases/new-one.json"] = qa_lib.sha256_bytes((qa / "cases" / "new-one.json").read_bytes())
+        write_json(qa / "manifest.json", manifest)
+        expect_ok(run_check(repo, qa), "pull request adds a case and a digest")
+        git(repo, "add", "qa")
+        git(repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "merge case with a digest")
+        expect_ok(run_check(repo, qa), "next gate after merge with a digest")
+        keep_case = load_keep(qa)
+        keep_case["assertions"][1]["value"] = 1
+        write_json(qa / "cases" / "keep.json", keep_case)
+        expect_fail(run_check(repo, qa), "weaken after digested merge", "loosened assertion")
+        git(repo, "reset", "--hard", base)
+
+        restore(repo)
         golden = json.loads((qa / "golden" / "hand.json").read_text(encoding="utf-8"))
         golden["title"] = "Edited by the agent"
         write_json(qa / "golden" / "hand.json", golden)
@@ -360,25 +550,6 @@ def main() -> int:
         if "manifest hash mismatch cases/keep.json" not in hidden.stderr:
             fail(f"rewritten manifest was trusted\n{hidden.stderr}")
 
-        restore(repo)
-        golden = json.loads((qa / "golden" / "hand.json").read_text(encoding="utf-8"))
-        golden["title"] = "Human retitle"
-        write_json(qa / "golden" / "hand.json", golden)
-        expect_ok(
-            run_check(repo, qa, "--allow-golden-update", "--write-manifest"),
-            "human golden update",
-        )
-        expect_fail(run_check(repo, qa), "golden still dirty vs base", "golden set changed")
-
-        restore(repo)
-        keep_case = load_keep(qa)
-        keep_case["assertions"][1]["value"] = 0
-        write_json(qa / "cases" / "keep.json", keep_case)
-        expect_fail(
-            run_check(repo, qa, "--allow-golden-update"),
-            "override does not excuse a case",
-            "loosened assertion",
-        )
     finally:
         shutil.rmtree(repo, ignore_errors=True)
 

@@ -1,5 +1,6 @@
 # Headless release gate. QA_ROOT is the app's qa directory.
-# BASE_REF is the git ref the eval set is locked to.
+# BASE_REF is a ref the pull request cannot rewrite. CI fetches origin/main
+# and passes that. HEAD compares a commit to itself.
 
 QA_ROOT ?= qa
 BASE_REF ?= origin/main

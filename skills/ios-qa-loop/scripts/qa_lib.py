@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import time
@@ -336,38 +337,62 @@ def strip_qa(qa_rel: str, repo_path: str) -> str | None:
     return repo_path
 
 
-def iter_eval_files(qa_root: Path) -> list[str]:
-    found: list[str] = []
+def _within(path: Path, boundary: Path) -> bool:
+    try:
+        path.resolve().relative_to(boundary.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def scan_eval_files(qa_root: Path, boundary: Path) -> tuple[dict[str, bytes], list[str]]:
+    """Read eval JSON without following a symlink that leaves the git repo."""
+    qa_root = qa_root.resolve()
+    boundary = boundary.resolve()
+    working: dict[str, bytes] = {}
+    escapes: list[str] = []
+
+    def consider(path: Path) -> None:
+        rel = path.relative_to(qa_root).as_posix()
+        if ".." in Path(rel).parts or not _within(path, boundary):
+            escapes.append(rel)
+            return
+        if path.is_file():
+            working[rel] = path.read_bytes()
+
     for prefix in (CASE_PREFIX, GOLDEN_PREFIX):
         directory = qa_root / prefix.rstrip("/")
+        if not directory.exists():
+            continue
+        if directory.is_symlink():
+            rel = directory.relative_to(qa_root).as_posix()
+            if not _within(directory, boundary):
+                escapes.append(rel)
+                continue
         if not directory.is_dir():
             continue
-        for path in sorted(directory.rglob("*.json")):
-            if not path.is_file():
-                continue
-            rel = path.relative_to(qa_root).as_posix()
-            if ".." in Path(rel).parts:
-                raise IntegrityError(f"eval path escapes the qa root: {rel}")
-            found.append(rel)
-    return found
+        for dirpath, dirnames, filenames in os.walk(directory, followlinks=False):
+            current = Path(dirpath)
+            kept: list[str] = []
+            for name in dirnames:
+                child = current / name
+                if child.is_symlink() and not _within(child, boundary):
+                    escapes.append(child.relative_to(qa_root).as_posix())
+                    continue
+                kept.append(name)
+            dirnames[:] = kept
+            for name in sorted(filenames):
+                if not name.endswith(".json"):
+                    continue
+                consider(current / name)
+    return working, escapes
 
 
-def expected_lock(
-    base_files: dict[str, bytes],
-    working: dict[str, bytes],
-    allow_golden: bool,
-) -> dict[str, str]:
-    """Hashes the gate still trusts. Golden bytes move only with the human flag."""
-    locked: dict[str, str] = {}
-    for rel, blob in base_files.items():
-        if allow_golden and rel.startswith(GOLDEN_PREFIX):
-            continue
-        locked[rel] = sha256_bytes(blob)
-    if allow_golden:
-        for rel, blob in working.items():
-            if rel.startswith(GOLDEN_PREFIX):
-                locked[rel] = sha256_bytes(blob)
-    return locked
+def iter_eval_files(qa_root: Path) -> list[str]:
+    working, escapes = scan_eval_files(qa_root, qa_root)
+    if escapes:
+        raise IntegrityError(f"symlink escapes the repo {escapes[0]}")
+    return sorted(working)
 
 
 def check_integrity(
@@ -375,7 +400,6 @@ def check_integrity(
     base_ref: str,
     *,
     repo: Path | None = None,
-    allow_golden: bool = False,
 ) -> list[str]:
     qa_root = qa_root.resolve()
     if not qa_root.is_dir():
@@ -384,9 +408,8 @@ def check_integrity(
     ensure_ref(repo, base_ref)
     qa_rel = qa_rel_path(repo, qa_root)
 
-    working: dict[str, bytes] = {}
-    for rel in iter_eval_files(qa_root):
-        working[rel] = (qa_root / rel).read_bytes()
+    working, escapes = scan_eval_files(qa_root, repo)
+    failures: list[str] = [f"symlink escapes the repo {rel}" for rel in escapes]
 
     prefixes = [join_repo(qa_rel, "cases"), join_repo(qa_rel, "golden")]
     base_files: dict[str, bytes] = {}
@@ -401,10 +424,9 @@ def check_integrity(
             raise IntegrityError(f"git show failed for {base_ref}:{repo_path}")
         base_files[rel] = blob
 
-    failures: list[str] = []
-
     manifest_repo_path = join_repo(qa_rel, MANIFEST_NAME)
     base_manifest_bytes = git_bytes(repo, base_ref, manifest_repo_path)
+    base_map: dict[str, Any] | None = None
     if base_manifest_bytes is None:
         failures.append("manifest missing on base ref")
     else:
@@ -419,16 +441,19 @@ def check_integrity(
                 failures.append("manifest on base ref is not version 1 sha256")
             elif not isinstance(base_map, dict):
                 failures.append("manifest on base ref has no files object")
+                base_map = None
             else:
-                for rel, blob in sorted(base_files.items()):
-                    recorded = base_map.get(rel)
-                    if recorded != sha256_bytes(blob):
+                for rel, recorded in sorted(base_map.items()):
+                    blob = base_files.get(rel)
+                    if not isinstance(rel, str) or not isinstance(recorded, str) or blob is None:
                         failures.append(f"manifest on base ref does not match {rel}")
+                    elif recorded != sha256_bytes(blob):
+                        failures.append(f"manifest on base ref does not match {rel}")
+        else:
+            base_map = None
 
     for rel in sorted(base_files):
         if rel in working:
-            continue
-        if rel.startswith(GOLDEN_PREFIX) and allow_golden:
             continue
         failures.append(f"deleted file {rel}")
 
@@ -437,7 +462,7 @@ def check_integrity(
         if new_blob is None:
             continue
         if rel.startswith(GOLDEN_PREFIX):
-            if old_blob != new_blob and not allow_golden:
+            if old_blob != new_blob:
                 failures.append(f"golden set changed {rel}")
             continue
         failures.extend(classify_case_edit(rel, old_blob, new_blob))
@@ -445,8 +470,10 @@ def check_integrity(
     for rel in sorted(working):
         if rel in base_files:
             continue
-        if rel.startswith(GOLDEN_PREFIX) and not allow_golden:
+        if rel.startswith(GOLDEN_PREFIX):
             failures.append(f"golden set changed {rel}")
+
+    _empty_assertions(working, failures)
 
     _duplicate_ids(working, failures)
 
@@ -470,22 +497,8 @@ def check_integrity(
             if work_map is None:
                 failures.append("manifest has no files object")
 
-    if work_map is not None and base_manifest_bytes is not None:
-        expected = expected_lock(base_files, working, allow_golden)
-        for rel in sorted(set(expected) | set(work_map)):
-            if rel not in work_map:
-                failures.append(f"manifest missing {rel}")
-            elif rel not in expected:
-                failures.append(f"manifest lists unexpected {rel}")
-            elif work_map[rel] != expected[rel]:
-                failures.append(f"manifest hash mismatch {rel}")
-        for rel, blob in working.items():
-            recorded = work_map.get(rel)
-            if isinstance(recorded, str) and recorded != sha256_bytes(blob):
-                failures.append(f"manifest hash mismatch {rel}")
-        if work_manifest_path.read_bytes() != base_manifest_bytes and not allow_golden:
-            if not any(item.startswith("manifest") for item in failures):
-                failures.append("manifest changed")
+    if work_map is not None and isinstance(base_map, dict):
+        _check_manifest_growth(base_map, work_map, base_files, working, failures)
 
     diff_prefixes = prefixes + [manifest_repo_path]
     for status, repo_path in git_diff_name_status(repo, base_ref, diff_prefixes):
@@ -497,8 +510,6 @@ def check_integrity(
         if rel == MANIFEST_NAME:
             continue
         if not (rel.startswith(CASE_PREFIX) or rel.startswith(GOLDEN_PREFIX)):
-            continue
-        if rel.startswith(GOLDEN_PREFIX) and allow_golden:
             continue
         if rel.startswith(CASE_PREFIX) and status == "A":
             continue
@@ -533,24 +544,51 @@ def _duplicate_ids(working: dict[str, bytes], failures: list[str]) -> None:
                 seen[cid] = rel
 
 
-def write_manifest(qa_root: Path, base_ref: str, *, repo: Path | None = None, allow_golden: bool = False) -> None:
-    qa_root = qa_root.resolve()
-    repo = (repo or git_repo(qa_root)).resolve()
-    ensure_ref(repo, base_ref)
-    qa_rel = qa_rel_path(repo, qa_root)
-    working = {rel: (qa_root / rel).read_bytes() for rel in iter_eval_files(qa_root)}
-    prefixes = [join_repo(qa_rel, "cases"), join_repo(qa_rel, "golden")]
-    base_files: dict[str, bytes] = {}
-    for repo_path in git_ls(repo, base_ref, prefixes):
-        rel = strip_qa(qa_rel, repo_path)
-        if rel is None or not rel.endswith(".json"):
+def _empty_assertions(working: dict[str, bytes], failures: list[str]) -> None:
+    for rel, blob in sorted(working.items()):
+        try:
+            cases = parse_cases(blob, rel)
+        except IntegrityError:
             continue
-        blob = git_bytes(repo, base_ref, repo_path)
-        if blob is None:
-            raise IntegrityError(f"git show failed for {base_ref}:{repo_path}")
-        base_files[rel] = blob
-    manifest = canonical_manifest(expected_lock(base_files, working, allow_golden))
-    (qa_root / MANIFEST_NAME).write_text(dump_manifest(manifest), encoding="utf-8")
+        for case in cases:
+            assertions = case.get("assertions")
+            if not isinstance(assertions, list) or len(assertions) == 0:
+                failures.append(f"empty assertions {rel} id={case.get('id')}")
+
+
+def _check_manifest_growth(
+    base_map: dict[str, Any],
+    work_map: dict[str, Any],
+    base_files: dict[str, bytes],
+    working: dict[str, bytes],
+    failures: list[str],
+) -> None:
+    """Existing manifest entries stay put. New entries may name new case files only."""
+    for rel, recorded in base_map.items():
+        if rel not in work_map:
+            failures.append(f"manifest missing {rel}")
+        elif work_map[rel] != recorded:
+            failures.append(f"manifest hash mismatch {rel}")
+    for rel, recorded in work_map.items():
+        if rel in base_map:
+            continue
+        blob = working.get(rel) if isinstance(rel, str) else None
+        added_case = (
+            isinstance(rel, str)
+            and rel.startswith(CASE_PREFIX)
+            and rel not in base_files
+            and blob is not None
+        )
+        if added_case and isinstance(recorded, str) and recorded == sha256_bytes(blob):
+            continue
+        if added_case:
+            failures.append(f"manifest hash mismatch {rel}")
+        else:
+            failures.append(f"manifest lists unexpected {rel}")
+    for rel, blob in working.items():
+        recorded = work_map.get(rel)
+        if isinstance(recorded, str) and recorded != sha256_bytes(blob):
+            failures.append(f"manifest hash mismatch {rel}")
 
 
 def lookup(state: Any, path: str) -> Any:

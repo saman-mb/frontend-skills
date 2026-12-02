@@ -76,8 +76,33 @@ if ! command -v xcrun >/dev/null 2>&1; then
   skip "xcrun not available"
 fi
 
-if ! xcrun devicectl list devices; then
+if ! output=$(xcrun devicectl list devices 2>&1); then
+  printf '%s\n' "$output"
   skip "xcrun devicectl list devices failed"
+fi
+printf '%s\n' "$output"
+
+count=0
+while IFS= read -r line || [ -n "$line" ]; do
+  case "$line" in
+    ''|*[Nn]o\ [Dd]evice*)
+      continue
+      ;;
+    Name|Name\ *|Devices|Devices:*|Devices\ *)
+      continue
+      ;;
+  esac
+  stripped=$(printf '%s' "$line" | tr -d '[:space:]-')
+  if [ -z "$stripped" ]; then
+    continue
+  fi
+  count=$((count + 1))
+done <<EOF
+$output
+EOF
+
+if [ "$count" -eq 0 ]; then
+  skip "no device listed"
 fi
 
 if [ $# -eq 0 ]; then

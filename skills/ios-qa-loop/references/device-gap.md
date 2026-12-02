@@ -2,7 +2,7 @@
 
 The loop drives the iOS Simulator. The gate never does. A pass on the Simulator is evidence about a Mac-speed process with the Mac's memory. A phone is a different machine. Budget a separate device pass when the build is meant for a handset.
 
-`scripts/device_pass.sh` is that pass. It is optional. The release gate does not call it. With no `xcrun`, or when `xcrun devicectl list devices` fails, the script prints `device pass skipped` and exits 0. `--require` turns that skip into exit 1.
+`scripts/device_pass.sh` is that pass. It is optional. The release gate does not call it. With no `xcrun`, when `xcrun devicectl list devices` fails, or when that listing names no device, the script prints `device pass skipped` and exits 0. `--require` turns each of those skips into exit 1. A successful exit code with only a header is still no device.
 
 ## Memory pressure and jetsam
 

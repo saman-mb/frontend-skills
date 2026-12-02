@@ -26,21 +26,22 @@ Scripts in this skill are generic. The only product walkthrough is [references/e
 
 These outrank a green simulator run.
 
-1. Add coverage as a new file under `qa/cases/`. Leave every existing file in that directory byte-for-byte.
-2. Leave `qa/golden/` untouched. A person owns that set. The update steps are in [references/eval-integrity.md](references/eval-integrity.md).
-3. Leave `qa/manifest.json` untouched.
-4. Run `scripts/check_eval_integrity.py` with no update flags. Continue only when it prints `integrity ok`.
+1. Add coverage as a new file under `qa/cases/`. Leave every existing file in that directory byte-for-byte. Give the new case at least one assertion.
+2. Leave `qa/golden/` untouched. A person changes it in a reviewed pull request. [references/eval-integrity.md](references/eval-integrity.md).
+3. When you add a case file, you may add one new digest for that file in `qa/manifest.json`. Leave every existing digest byte-for-byte.
+4. Run `scripts/check_eval_integrity.py --base-ref origin/main`. Continue only when it prints `integrity ok`. `HEAD` is not a base ref.
 5. When a fix disagrees with an existing assertion, stop and ask a person.
 
-Do not pass `--write-manifest` or `--allow-golden-update`. Do not set `IOS_QA_ALLOW_GOLDEN_UPDATE`. Do not delete a case, drop an assertion, widen a tolerance, raise a timeout, or swap `eq` for `contains`, `regex`, or `exists`.
+There is no flag and no environment variable that accepts a golden edit or a rewritten digest. Do not delete a case, drop an assertion, widen a tolerance, raise a timeout, or swap `eq` for `contains`, `regex`, or `exists`.
 
 | Excuse | What to do |
 | --- | --- |
 | The old assertion is wrong | Stop. A person owns that edit. |
 | Loosen it just for this fix | The gate fails. Add a new case file instead. |
-| Update the manifest so the hashes match | The diff against the base ref still fails. |
+| Change an existing manifest digest to match | The diff against the base ref still fails. |
 | The golden case is obsolete | Leave the file. |
 | Reformat the JSON only | That is an edit. Leave the bytes. |
+| Pass `--base-ref HEAD` | That compares the commit to itself. Use `origin/main`. |
 
 ## Loop
 
@@ -62,7 +63,7 @@ qa/cases/*.json
 qa/golden/*.json
 ```
 
-`qa/cases/` is append-only: new files only. `qa/golden/` is read-only for the agent. `qa/manifest.json` stores sha256 of both, locked to the base ref.
+`qa/cases/` is append-only: new files only. `qa/golden/` is read-only for the agent. `qa/manifest.json` stores sha256 of both. Existing digests stay immutable. A new case file may add one digest.
 
 ## Commands
 
@@ -71,7 +72,7 @@ Run these from this skill directory. `--root` is the app's `qa` directory.
 ```sh
 python3 scripts/check_eval_integrity.py --root /path/to/app/qa --base-ref origin/main
 python3 scripts/run_gate.py --root /path/to/app/qa --base-ref origin/main --report ios-qa-report.json
-python3 scripts/compact_tree.py < tree.json
+python3 scripts/compact_tree.py tree.json
 python3 scripts/llm_complete.py --print-config
 sh scripts/device_pass.sh --dry-run
 ```
@@ -87,7 +88,7 @@ Mac Simulator speed hides jetsam, thermal throttle, and short timeouts. [referen
 Stop the pass when any of these show up.
 
 - An existing file under `qa/cases/` or `qa/golden/` is in the diff.
-- `qa/manifest.json` is in the diff.
-- The checker command includes `--allow-golden-update` or `--write-manifest`.
+- An existing line in `qa/manifest.json` changed.
+- The checker is pointed at `HEAD` or at another ref this pull request can move.
 - A scenario timeout was raised so the simulator would pass.
 - The compact tree was replaced with the raw JSON for a routine look.

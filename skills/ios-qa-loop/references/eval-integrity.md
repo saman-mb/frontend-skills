@@ -4,8 +4,8 @@ Existing eval files are read-only. The case directory is append-only. The golden
 
 The checker is `scripts/check_eval_integrity.py`. It uses two locks, and both have to hold:
 
-1. **Hash manifest.** `qa/manifest.json` records sha256 of the raw bytes of every file under `qa/cases/` and `qa/golden/` that existed on the base ref. A file already in the manifest must still hash to that digest. A new file under `qa/cases/` is absent from the manifest, and that is the append.
-2. **Diff against the base ref.** `git diff --name-status --no-renames <base-ref>` plus `git show <base-ref>:<path>` supply the previous bytes. Rewriting the manifest to the new digest does not hide a deletion or a weaker assertion, because the previous bytes come from the ref, not from the manifest.
+1. **Hash manifest.** `qa/manifest.json` records sha256 of raw file bytes. Every digest already on the base ref stays immutable. A new file under `qa/cases/` may add one new digest, and that digest must be the hash of the new file. The base manifest is checked only against the paths it lists, so a case file that landed without a digest does not wedge the next run.
+2. **Diff against the base ref.** `git diff --name-status --no-renames <base-ref>` plus `git show <base-ref>:<path>` supply the previous bytes. Rewriting a digest does not hide a deletion or a weaker assertion, because the previous bytes come from the ref, not from the manifest.
 
 A rename is a delete of the old path. The checker uses `--no-renames` so the old path shows up as deleted.
 
@@ -46,31 +46,38 @@ Put one case in each new file. The id is the `id` field. A file may instead hold
 | Set `required` to false | `loosened assertion` |
 | Change an expected value, reformat, or edit a title | `modified assertion` or `existing eval file changed` |
 | Edit, add, or delete anything under `golden/` | `golden set changed` |
-| Change a manifest digest, drop a line, or add a line | `manifest hash mismatch` or `manifest missing` |
-| Disk bytes differ from the digest the manifest still records | `manifest hash mismatch` |
+| Change or drop an existing manifest digest | `manifest hash mismatch` or `manifest missing` |
+| Add a manifest line for anything other than a new case file | `manifest lists unexpected` |
+| A case with no assertions | `empty assertions` |
+| A symlink under `cases/` or `golden/` whose target is outside the git repo | `symlink escapes the repo` |
 
-New files under `qa/cases/` pass. Their ids must be new across `cases/` and `golden/`.
+New files under `qa/cases/` pass, with or without a new manifest line for that file. Their ids must be new across `cases/` and `golden/`. Each case needs at least one assertion. After that commit is the base ref, the next gate passes. Weakening a case that was already on the base ref still fails.
 
-`manifest.json` on the base ref must already describe that ref. A base ref whose manifest digest does not match the blob fails with `manifest on base ref does not match`.
+A digest on the base ref must match the blob it names. A mismatch fails with `manifest on base ref does not match`. Paths the base manifest does not list are not required to be listed.
+
+The checker does not follow a symlink out of the repository. `command` cases run with the privileges of the gate. In CI that is the privilege of the job. See [release-gate.md](release-gate.md).
 
 ## How a person updates the golden set
 
-The coding agent does not run this procedure. The gate's own command line has no golden flag. CI stays red on a golden diff until a person opts in for that run.
+There is no flag and no environment variable for this. The checker and the gate both refuse a golden diff against the base ref, including when `qa/manifest.json` is regenerated to match the new bytes. The coding agent cannot make that diff pass.
 
-1. Edit files under `qa/golden/` only. Leave `qa/cases/` byte-for-byte.
-2. From this skill directory, with `<qa>` the app's qa directory and `<ref>` the branch you are protecting (usually `origin/main`):
+A person updates the golden set in a pull request:
 
-```sh
-python3 scripts/check_eval_integrity.py \
-  --root <qa> \
-  --base-ref <ref> \
-  --allow-golden-update \
-  --write-manifest
+1. Edit `qa/golden/` and the matching digests in `qa/manifest.json`. Leave existing case digests alone.
+2. Open the pull request against `main`. The gate on that branch stays red, because `origin/main` still has the previous golden bytes. That red check is the signal, not a switch to flip.
+3. A reviewer reads the golden diff and the manifest diff. Suggested CODEOWNERS entries, which the repository owner turns on (this skill does not change repository settings):
+
+```
+qa/golden/**    @saman-mb
+qa/manifest.json @saman-mb
 ```
 
-3. Read the diff. `--write-manifest` rewrites `qa/manifest.json` so golden digests match the new bytes and case digests stay on the base blobs. Case weakenings, removals, and deletions still exit 1.
-4. Commit `qa/golden/` and `qa/manifest.json` together.
-5. The release gate ignores `--allow-golden-update` because that flag does not exist on `run_gate.py`. The job fails while golden differs from the base ref.
-6. After review, a person sets `IOS_QA_ALLOW_GOLDEN_UPDATE=1` for that gate run only, then unsets it. The workflow snippet in [release-gate.md](release-gate.md) leaves the variable commented out. Case files stay locked when the variable is set. Once the commit is the base ref, later runs pass with the variable unset.
+4. Branch protection on `main` is the same owner's decision. After the reviewed commit is on the base ref, the next gate passes with no extra flag.
 
-The first time `qa/` appears, the base ref has no manifest, so the checker exits 1 with `manifest missing on base ref` after `--write-manifest`. Commit that file and run the checker again with no flags.
+To recompute digests while preparing that pull request, a person can run this one-liner in the app repo. It is not a skill script. The gate never runs it and never treats its output as an override.
+
+```sh
+python3 -c 'import hashlib,json; from pathlib import Path; root=Path("qa"); files={p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob("*.json")) if p.name!="manifest.json"}; Path("qa/manifest.json").write_text(json.dumps({"algorithm":"sha256","files":dict(sorted(files.items())),"version":1},indent=2)+"\n")'
+```
+
+Read the diff before committing. The one-liner hashes whatever is on disk, including a weakened case. The gate still compares those bytes to the base ref.
