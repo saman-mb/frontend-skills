@@ -1,0 +1,3 @@
+import SimDriver
+
+SimDriverCLI.main()

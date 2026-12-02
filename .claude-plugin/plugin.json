@@ -1,0 +1,6 @@
+{
+  "name": "ios-sim-driver",
+  "description": "Drive a booted iOS Simulator without taking the Mac pointer or keyboard.",
+  "version": "0.1.0",
+  "skills": "./skills/ios-sim-driver"
+}

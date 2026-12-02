@@ -1,0 +1,14 @@
+{
+  "name": "mobile-skills",
+  "owner": { "name": "local" },
+  "metadata": {
+    "description": "Cross-harness iOS Simulator control that leaves the Mac pointer and keyboard with the user."
+  },
+  "plugins": [
+    {
+      "name": "ios-sim-driver",
+      "source": "./",
+      "description": "Drive a booted iOS Simulator by accessibility id and in-guest gestures."
+    }
+  ]
+}
