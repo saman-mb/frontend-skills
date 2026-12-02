@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = "ios-sim-driver"
 VERSION = "0.1.0"
-REPO = "https://github.com/saman-mb/frontend-skills"
+REPO = "https://github.com/saman-mb/samans-useful-skills-library"
 DESC = "Drive a booted iOS Simulator without taking the Mac pointer or keyboard."
 
 failures = []
@@ -94,7 +94,7 @@ def main():
     claude_market = load(".claude-plugin/marketplace.json")
     if claude_market:
         require(claude_market, ["name", "owner", "plugins"], "claude marketplace")
-        if claude_market.get("name") != "frontend-skills":
+        if claude_market.get("name") != "samans-useful-skills-library":
             fail("claude marketplace name drifted")
         entry = claude_market["plugins"][0]
         if entry.get("name") != PLUGIN or entry.get("source") != "./":
@@ -144,7 +144,7 @@ def main():
         only(cursor_market, ["name", "owner", "metadata", "plugins"], "cursor marketplace")
         require(cursor_market, ["name", "owner", "plugins"], "cursor marketplace")
         only(cursor_market.get("owner") or {}, ["name", "email"], "cursor owner")
-        if cursor_market.get("name") != "frontend-skills":
+        if cursor_market.get("name") != "samans-useful-skills-library":
             fail("cursor marketplace name drifted")
         if len(cursor_market.get("plugins") or []) != 1:
             fail("cursor marketplace should list one plugin")
@@ -192,7 +192,7 @@ def main():
     if codex_market:
         only(codex_market, ["name", "interface", "plugins"], "codex marketplace")
         require(codex_market, ["name", "plugins"], "codex marketplace")
-        if codex_market.get("name") != "frontend-skills":
+        if codex_market.get("name") != "samans-useful-skills-library":
             fail("codex marketplace name drifted")
         if len(codex_market.get("plugins") or []) != 1:
             fail("codex marketplace should list one plugin")

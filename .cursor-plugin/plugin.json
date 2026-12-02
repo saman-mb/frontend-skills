@@ -4,8 +4,8 @@
   "version": "0.1.0",
   "description": "Drive a booted iOS Simulator without taking the Mac pointer or keyboard.",
   "author": { "name": "saman-mb" },
-  "homepage": "https://github.com/saman-mb/frontend-skills",
-  "repository": "https://github.com/saman-mb/frontend-skills",
+  "homepage": "https://github.com/saman-mb/samans-useful-skills-library",
+  "repository": "https://github.com/saman-mb/samans-useful-skills-library",
   "keywords": ["ios", "simulator", "frontend"],
   "logo": "docs/mark.jpg"
 }

@@ -1,32 +1,29 @@
 #!/bin/sh
+# Install every skill in this repo into one or more agent harnesses.
 set -eu
-ROOT=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
+ROOT=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+SKILLS_DIR="$ROOT/skills"
 
-link_skill() {
-  name="$1"
-  rel="$2"
-  dest="$HOME/$rel"
-  mkdir -p "$(dirname "$dest")"
-  ln -sfn "$ROOT/skills/$name" "$dest"
+link_dir() {
+  rel="$1"
+  mkdir -p "$HOME/$rel"
+  for dir in "$SKILLS_DIR"/*/; do
+    dir=${dir%/}
+    [ -f "$dir/SKILL.md" ] || continue
+    name=$(basename "$dir")
+    ln -sfn "$dir" "$HOME/$rel/$name"
+  done
 }
 
-unlink_skill() {
-  dest="$HOME/$1"
-  if [ -L "$dest" ]; then
-    rm "$dest"
-  fi
-}
-
-link_into() {
-  prefix="$1"
-  link_skill ios-sim-driver "$prefix/ios-sim-driver"
-  link_skill ios-qa-loop "$prefix/ios-qa-loop"
-}
-
-unlink_from() {
-  prefix="$1"
-  unlink_skill "$prefix/ios-sim-driver"
-  unlink_skill "$prefix/ios-qa-loop"
+unlink_dir() {
+  rel="$1"
+  for dir in "$SKILLS_DIR"/*/; do
+    dir=${dir%/}
+    [ -f "$dir/SKILL.md" ] || continue
+    name=$(basename "$dir")
+    dest="$HOME/$rel/$name"
+    if [ -L "$dest" ]; then rm "$dest"; fi
+  done
 }
 
 grok=".grok/skills"
@@ -38,45 +35,29 @@ pi=".pi/agent/skills"
 agents=".agents/skills"
 
 case "${1:-}" in
-  --grok)
-    link_into "$grok"
-    link_into "$agents"
-    ;;
-  --agy)
-    link_into "$agy"
-    ;;
-  --claude)
-    link_into "$claude"
-    ;;
-  --codex)
-    link_into "$codex"
-    link_into "$agents"
-    ;;
-  --cursor)
-    link_into "$cursor"
-    link_into "$agents"
-    ;;
-  --pi)
-    link_into "$pi"
-    link_into "$agents"
-    ;;
+  --grok)   link_dir "$grok"; link_dir "$agents" ;;
+  --agy)    link_dir "$agy" ;;
+  --claude) link_dir "$claude" ;;
+  --codex)  link_dir "$codex"; link_dir "$agents" ;;
+  --cursor) link_dir "$cursor"; link_dir "$agents" ;;
+  --pi)     link_dir "$pi"; link_dir "$agents" ;;
   --all)
-    link_into "$grok"
-    link_into "$agy"
-    link_into "$claude"
-    link_into "$codex"
-    link_into "$cursor"
-    link_into "$pi"
-    link_into "$agents"
+    link_dir "$grok"
+    link_dir "$agy"
+    link_dir "$claude"
+    link_dir "$codex"
+    link_dir "$cursor"
+    link_dir "$pi"
+    link_dir "$agents"
     ;;
   --uninstall)
-    unlink_from "$grok"
-    unlink_from "$agy"
-    unlink_from "$claude"
-    unlink_from "$codex"
-    unlink_from "$cursor"
-    unlink_from "$pi"
-    unlink_from "$agents"
+    unlink_dir "$grok"
+    unlink_dir "$agy"
+    unlink_dir "$claude"
+    unlink_dir "$codex"
+    unlink_dir "$cursor"
+    unlink_dir "$pi"
+    unlink_dir "$agents"
     ;;
   *)
     echo "usage: install.sh --grok|--agy|--claude|--cursor|--codex|--pi|--all|--uninstall" >&2

@@ -1,7 +1,7 @@
 {
-  "name": "frontend-skills",
+  "name": "samans-useful-skills-library",
   "interface": {
-    "displayName": "Frontend skills"
+    "displayName": "Agent skills"
   },
   "plugins": [
     {

@@ -1,8 +1,8 @@
 {
-  "name": "frontend-skills",
+  "name": "samans-useful-skills-library",
   "owner": { "name": "saman-mb" },
   "metadata": {
-    "description": "Frontend skills for mobile, web, and other UI frameworks."
+    "description": "Agent skills for interfaces, local LLM runtimes, and the tools around them."
   },
   "plugins": [
     {
