@@ -40,6 +40,7 @@ The test badge is the `test` workflow on `main`. It runs `make test`.
 | --- | --- | --- |
 | Mobile UI | SwiftUI, UIKit, React Native, Flutter, Expo | [`ios-sim-driver`](skills/ios-sim-driver), [`ios-qa-loop`](skills/ios-qa-loop) |
 | Local LLM runtimes | LM Studio, llama.cpp, MTPLX, oMLX | four admin skills below |
+| Machine health | Disk, caches, disk images, log sprawl | [`disk-reclaim`](skills/disk-reclaim) |
 | Other tools | Anything with a stable CLI or HTTP API | When it is worth the maintenance |
 
 A skill is added when it covers a real surface an agent can act on. It stays
@@ -56,6 +57,18 @@ Mac. Each ships a `SKILL.md`, an endpoint/flag reference, and a helper script.
 | [`llama-server-admin`](skills/llama-server-admin) | llama.cpp / llama.app (`:9931`) | router models, SSE, props/slots/metrics/tools |
 | [`mtplx-admin`](skills/mtplx-admin) | MTPLX (`:8000`) | packs, serve/stop, settings, tune, traces |
 | [`omlx-admin`](skills/omlx-admin) | oMLX (`:8000`) | full `/admin/api/*`: models, settings, downloads, logs, stats, MCP |
+
+## Machine health
+
+| Skill | Surface | Ships |
+| --- | --- | --- |
+| [`disk-reclaim`](skills/disk-reclaim) | disk audits, cache budgets, VM images, ClickHouse log sprawl, build output | read-only `disk-audit.sh` + per-stack fix recipes |
+
+`disk-reclaim` is the one that answers "why is this folder huge". It measures
+with `du` instead of trusting Finder, classifies each candidate as regenerable or
+user data before anything is deleted, and treats "make the setting stick" as its
+own step — a cache budget written to a file no process reads looks fixed and
+isn't.
 
 ## Shipped: ios-sim-driver
 
