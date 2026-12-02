@@ -1,0 +1,18 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "ios-sim-driver",
+  "displayName": "iOS Simulator driver",
+  "version": "0.1.0",
+  "description": "Drive a booted iOS Simulator by accessibility id and in-guest gestures. The Mac pointer and keyboard stay with the person at the computer.",
+  "logo": "docs/mark.jpg",
+  "suggestedPrompts": [
+    "Look at the booted iOS Simulator and describe what is on the screen"
+  ],
+  "author": {
+    "name": "saman-mb",
+    "url": "https://github.com/saman-mb"
+  },
+  "homepage": "https://github.com/saman-mb/frontend-skills",
+  "repository": "https://github.com/saman-mb/frontend-skills",
+  "keywords": ["ios", "simulator", "frontend"]
+}

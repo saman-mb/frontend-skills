@@ -1,0 +1,14 @@
+{
+  "name": "frontend-skills",
+  "owner": { "name": "saman-mb" },
+  "metadata": {
+    "description": "Frontend skills for mobile, web, and other UI frameworks."
+  },
+  "plugins": [
+    {
+      "name": "ios-sim-driver",
+      "source": ".",
+      "description": "Drive a booted iOS Simulator by accessibility id and in-guest gestures."
+    }
+  ]
+}

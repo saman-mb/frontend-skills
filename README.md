@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img alt="Grok, Claude, Codex, and Antigravity" src="https://img.shields.io/badge/Grok_%C2%B7_Claude_%C2%B7_Codex_%C2%B7_Antigravity-one_install-111111?style=for-the-badge">
+  <img alt="Grok, Claude, Cursor, Codex, Antigravity, and Pi" src="https://img.shields.io/badge/Grok_%C2%B7_Claude_%C2%B7_Cursor_%C2%B7_Codex_%C2%B7_Antigravity_%C2%B7_Pi-one_install-111111?style=for-the-badge">
 </p>
 
 If a person can see it, tap it, or type into it, it belongs in this repo. Phone apps, sites, and the other UI frameworks are all in scope. A skill is added when an agent can install it and use it on a real interface.
@@ -63,16 +63,35 @@ Commands, coordinates, and the JSON lines live in [`skills/ios-sim-driver/refere
 
 ### Install
 
+`install.sh` symlinks `skills/ios-sim-driver` into one harness home. `HOME` is honored. Uninstall removes those symlinks and leaves a real directory alone.
+
 ```sh
-./install.sh --grok      # ~/.grok/skills
+./install.sh --grok      # ~/.grok/skills and ~/.agents/skills
 ./install.sh --agy       # ~/.gemini/config/skills
 ./install.sh --claude    # ~/.claude/skills
-./install.sh --codex     # ~/.codex/skills
+./install.sh --cursor    # ~/.cursor/skills and ~/.agents/skills
+./install.sh --codex     # ~/.codex/skills and ~/.agents/skills
+./install.sh --pi        # ~/.pi/agent/skills and ~/.agents/skills
 ./install.sh --all
 ./install.sh --uninstall
 ```
 
-Each flag symlinks `skills/ios-sim-driver`. Uninstall removes those symlinks only.
+A checkout already exposes the skill at `.agents/skills` and `.grok/skills`. Plugin manifests live next to it:
+
+| Harness | Manifest |
+| --- | --- |
+| Codex, Cursor, Copilot, VS Code, Kiro | `plugin.json` |
+| Cursor and Grok Build | `.cursor-plugin/marketplace.json` |
+| Codex | `.codex-plugin/plugin.json` and `.agents/plugins/marketplace.json` |
+| Antigravity | `.antigravity-plugin/plugin.json` |
+| Claude and Grok Terminal | `.claude-plugin/` |
+
+```sh
+agy plugin install .
+codex plugin marketplace add saman-mb/frontend-skills
+```
+
+Cursor and Grok Build import this GitHub repo from Customize. Grok Terminal also reads the Claude marketplace with no extra manifest. Pi has no plugin file of its own; it reads `.agents/skills` in the checkout and `~/.pi/agent/skills` after `--pi`.
 
 ```sh
 skills/ios-sim-driver/scripts/sim_driver.sh preflight

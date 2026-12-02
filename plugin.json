@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ios-sim-driver",
+  "version": "0.1.0",
+  "description": "Drive a booted iOS Simulator without taking the Mac pointer or keyboard.",
+  "author": {
+    "name": "saman-mb",
+    "url": "https://github.com/saman-mb"
+  },
+  "homepage": "https://github.com/saman-mb/frontend-skills",
+  "repository": "https://github.com/saman-mb/frontend-skills",
+  "keywords": ["ios", "simulator", "frontend"]
+}
