@@ -32,6 +32,7 @@ claude=".claude/skills"
 codex=".codex/skills"
 cursor=".cursor/skills"
 pi=".pi/agent/skills"
+opencode=".config/opencode/skills"
 agents=".agents/skills"
 
 case "${1:-}" in
@@ -41,6 +42,7 @@ case "${1:-}" in
   --codex)  link_dir "$codex"; link_dir "$agents" ;;
   --cursor) link_dir "$cursor"; link_dir "$agents" ;;
   --pi)     link_dir "$pi"; link_dir "$agents" ;;
+  --opencode) link_dir "$opencode" ;;
   --all)
     link_dir "$grok"
     link_dir "$agy"
@@ -48,6 +50,7 @@ case "${1:-}" in
     link_dir "$codex"
     link_dir "$cursor"
     link_dir "$pi"
+    link_dir "$opencode"
     link_dir "$agents"
     ;;
   --uninstall)
@@ -57,10 +60,11 @@ case "${1:-}" in
     unlink_dir "$codex"
     unlink_dir "$cursor"
     unlink_dir "$pi"
+    unlink_dir "$opencode"
     unlink_dir "$agents"
     ;;
   *)
-    echo "usage: install.sh --grok|--agy|--claude|--cursor|--codex|--pi|--all|--uninstall" >&2
+    echo "usage: install.sh --grok|--agy|--claude|--cursor|--codex|--pi|--opencode|--all|--uninstall" >&2
     exit 2
     ;;
 esac
