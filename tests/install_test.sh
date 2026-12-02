@@ -85,6 +85,17 @@ absent_dir .config/opencode/skills
 run --all
 skill_links .grok/skills
 skill_links .gemini/config/skills
+skill_links .pi/agent/skills
+skill_links .config/opencode/skills
+absent_dir .claude/skills
+absent_dir .codex/skills
+absent_dir .cursor/skills
+absent_dir .agents/skills
+run --uninstall
+
+run --legacy
+skill_links .grok/skills
+skill_links .gemini/config/skills
 skill_links .claude/skills
 skill_links .codex/skills
 skill_links .cursor/skills

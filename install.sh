@@ -44,6 +44,14 @@ case "${1:-}" in
   --pi)     link_dir "$pi"; link_dir "$agents" ;;
   --opencode) link_dir "$opencode" ;;
   --all)
+    # Only the harnesses actually installed here. Cursor, Claude Code and Codex
+    # are not on this machine; use --legacy to populate those config trees too.
+    link_dir "$grok"
+    link_dir "$agy"
+    link_dir "$pi"
+    link_dir "$opencode"
+    ;;
+  --legacy)
     link_dir "$grok"
     link_dir "$agy"
     link_dir "$claude"
@@ -64,7 +72,7 @@ case "${1:-}" in
     unlink_dir "$agents"
     ;;
   *)
-    echo "usage: install.sh --grok|--agy|--claude|--cursor|--codex|--pi|--opencode|--all|--uninstall" >&2
+    echo "usage: install.sh --grok|--agy|--claude|--cursor|--codex|--pi|--opencode|--all|--legacy|--uninstall" >&2
     exit 2
     ;;
 esac
