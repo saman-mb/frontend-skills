@@ -1,8 +1,8 @@
 {
-  "name": "mobile-skills",
-  "owner": { "name": "local" },
+  "name": "frontend-skills",
+  "owner": { "name": "saman-mb" },
   "metadata": {
-    "description": "Cross-harness iOS Simulator control that leaves the Mac pointer and keyboard with the user."
+    "description": "Frontend skills for mobile, web, and other UI frameworks."
   },
   "plugins": [
     {
