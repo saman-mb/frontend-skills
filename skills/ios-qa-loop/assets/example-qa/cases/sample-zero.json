@@ -1,0 +1,12 @@
+{
+  "id": "sample-zero",
+  "title": "Embedded end state satisfies the assertion",
+  "assertions": [
+    {"path": "count", "op": "eq", "value": 0}
+  ],
+  "end_state": {"count": 0},
+  "tool_calls": [
+    {"tool": "tree"},
+    {"tool": "tap-id", "id": "Counter"}
+  ]
+}

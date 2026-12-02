@@ -1,0 +1,11 @@
+{
+  "id": "sample-golden",
+  "title": "Hand-checked golden case",
+  "assertions": [
+    {"path": "ok", "op": "eq", "value": true}
+  ],
+  "end_state": {"ok": true},
+  "tool_calls": [
+    {"tool": "tree"}
+  ]
+}

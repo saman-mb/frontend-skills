@@ -36,7 +36,7 @@ The test badge is the `test` workflow on `main`. It runs `make test`.
 
 | Surface | In scope | Here now |
 | --- | --- | --- |
-| Mobile | SwiftUI, UIKit, React Native, Flutter, Expo, and Android when a skill exists for it | [`ios-sim-driver`](skills/ios-sim-driver) |
+| Mobile | SwiftUI, UIKit, React Native, Flutter, Expo, and Android when a skill exists for it | [`ios-sim-driver`](skills/ios-sim-driver), [`ios-qa-loop`](skills/ios-qa-loop) |
 | Web | React, Vue, Svelte, and plain HTML in a browser | Next skill |
 | Other UI | Any framework that ships a screen | When it can be installed and driven |
 
@@ -63,7 +63,7 @@ Commands, coordinates, and the JSON lines live in [`skills/ios-sim-driver/refere
 
 ### Install
 
-`install.sh` symlinks `skills/ios-sim-driver` into one harness home. `HOME` is honored. Uninstall removes those symlinks and leaves a real directory alone.
+`install.sh` symlinks each skill in `skills/` into one harness home. `HOME` is honored. Uninstall removes those symlinks and leaves a real directory alone.
 
 ```sh
 ./install.sh --grok      # ~/.grok/skills and ~/.agents/skills
@@ -76,7 +76,7 @@ Commands, coordinates, and the JSON lines live in [`skills/ios-sim-driver/refere
 ./install.sh --uninstall
 ```
 
-A checkout already exposes the skill at `.agents/skills` and `.grok/skills`. Plugin manifests live next to it:
+A checkout already exposes the skills at `.agents/skills` and `.grok/skills`. Plugin manifests live next to it:
 
 | Harness | Manifest |
 | --- | --- |
@@ -101,10 +101,22 @@ skills/ios-sim-driver/scripts/sim_driver.sh tap-id "Continue"
 skills/ios-sim-driver/scripts/sim_driver.sh type "hello"
 ```
 
-### Check
+## Shipped: ios-qa-loop
+
+An agent drives a Simulator app with `ios-sim-driver`, fixes what it finds, and appends an eval file on each pass. Existing eval files and a hand-checked golden set stay locked to the base ref. The release gate runs those scenarios with Python and git and leaves the Simulator closed.
 
 ```sh
-make test    # hermetic, no simulator
+python3 skills/ios-qa-loop/scripts/check_eval_integrity.py --root qa --base-ref origin/main
+python3 skills/ios-qa-loop/scripts/run_gate.py --root qa --base-ref origin/main --report ios-qa-report.json
+make -C skills/ios-qa-loop self-test
+```
+
+The loop, the hash manifest, the device gap, and the model endpoint are in [`skills/ios-qa-loop`](skills/ios-qa-loop).
+
+## Check
+
+```sh
+make test    # hermetic, no simulator, includes the ios-qa-loop self-test
 make live    # booted simulator: screenshot, tree, Home, swipe SpringBoard
 ```
 

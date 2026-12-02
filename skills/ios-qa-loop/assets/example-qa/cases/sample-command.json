@@ -1,0 +1,14 @@
+{
+  "id": "sample-command",
+  "title": "A headless command returns the end state",
+  "assertions": [
+    {"path": "ready", "op": "eq", "value": true},
+    {"path": "items", "op": "len_eq", "value": 1}
+  ],
+  "timeout_ms": 5000,
+  "command": [
+    "python3",
+    "-c",
+    "import json; print(json.dumps({'end_state': {'ready': True, 'items': ['a']}, 'tool_calls': [{'tool': 'tree'}, {'tool': 'tap-id', 'id': 'Go'}]}))"
+  ]
+}

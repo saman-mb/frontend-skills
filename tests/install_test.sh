@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
+ROOT=$(CDPATH='' cd -- "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
@@ -10,10 +10,15 @@ skill_link() {
     exit 1
   fi
   target=$(readlink "$TMP/$1")
-  if [ "$target" != "$ROOT/skills/ios-sim-driver" ]; then
+  if [ "$target" != "$ROOT/skills/$2" ]; then
     echo "bad target $1 -> $target" >&2
     exit 1
   fi
+}
+
+expect_linked() {
+  skill_link "$1/ios-sim-driver" ios-sim-driver
+  skill_link "$1/ios-qa-loop" ios-qa-loop
 }
 
 absent() {
@@ -21,6 +26,11 @@ absent() {
     echo "still present $1" >&2
     exit 1
   fi
+}
+
+expect_absent() {
+  absent "$1/ios-sim-driver"
+  absent "$1/ios-qa-loop"
 }
 
 run() {
@@ -33,60 +43,62 @@ if run >/dev/null 2>&1; then
 fi
 
 run --grok
-skill_link .grok/skills/ios-sim-driver
-skill_link .agents/skills/ios-sim-driver
-absent .gemini/config/skills/ios-sim-driver
+expect_linked .grok/skills
+expect_linked .agents/skills
+expect_absent .gemini/config/skills
 run --uninstall
-absent .grok/skills/ios-sim-driver
-absent .agents/skills/ios-sim-driver
+expect_absent .grok/skills
+expect_absent .agents/skills
 
 run --agy
-skill_link .gemini/config/skills/ios-sim-driver
-absent .agents/skills/ios-sim-driver
+expect_linked .gemini/config/skills
+expect_absent .agents/skills
 run --uninstall
 
 run --claude
-skill_link .claude/skills/ios-sim-driver
-absent .agents/skills/ios-sim-driver
+expect_linked .claude/skills
+expect_absent .agents/skills
 run --uninstall
 
 run --codex
-skill_link .codex/skills/ios-sim-driver
-skill_link .agents/skills/ios-sim-driver
-absent .cursor/skills/ios-sim-driver
+expect_linked .codex/skills
+expect_linked .agents/skills
+expect_absent .cursor/skills
 run --uninstall
 
 run --cursor
-skill_link .cursor/skills/ios-sim-driver
-skill_link .agents/skills/ios-sim-driver
-absent .codex/skills/ios-sim-driver
+expect_linked .cursor/skills
+expect_linked .agents/skills
+expect_absent .codex/skills
 run --uninstall
 
 run --pi
-skill_link .pi/agent/skills/ios-sim-driver
-skill_link .agents/skills/ios-sim-driver
+expect_linked .pi/agent/skills
+expect_linked .agents/skills
 run --uninstall
-absent .pi/agent/skills/ios-sim-driver
+expect_absent .pi/agent/skills
 
 run --all
-skill_link .grok/skills/ios-sim-driver
-skill_link .gemini/config/skills/ios-sim-driver
-skill_link .claude/skills/ios-sim-driver
-skill_link .codex/skills/ios-sim-driver
-skill_link .cursor/skills/ios-sim-driver
-skill_link .pi/agent/skills/ios-sim-driver
-skill_link .agents/skills/ios-sim-driver
+expect_linked .grok/skills
+expect_linked .gemini/config/skills
+expect_linked .claude/skills
+expect_linked .codex/skills
+expect_linked .cursor/skills
+expect_linked .pi/agent/skills
+expect_linked .agents/skills
 run --uninstall
-absent .grok/skills/ios-sim-driver
-absent .gemini/config/skills/ios-sim-driver
-absent .claude/skills/ios-sim-driver
-absent .codex/skills/ios-sim-driver
-absent .cursor/skills/ios-sim-driver
-absent .pi/agent/skills/ios-sim-driver
-absent .agents/skills/ios-sim-driver
+expect_absent .grok/skills
+expect_absent .gemini/config/skills
+expect_absent .claude/skills
+expect_absent .codex/skills
+expect_absent .cursor/skills
+expect_absent .pi/agent/skills
+expect_absent .agents/skills
 
 mkdir -p "$TMP/.claude/skills/ios-sim-driver"
+mkdir -p "$TMP/.claude/skills/ios-qa-loop"
 run --uninstall
 test -d "$TMP/.claude/skills/ios-sim-driver"
+test -d "$TMP/.claude/skills/ios-qa-loop"
 
 echo "install_test ok"

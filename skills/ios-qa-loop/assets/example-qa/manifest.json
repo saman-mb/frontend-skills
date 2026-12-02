@@ -1,0 +1,9 @@
+{
+  "algorithm": "sha256",
+  "files": {
+    "cases/sample-command.json": "2c669e3cef2157305d0832b3ab7f17d36dd621f04decb7985154baf276026d54",
+    "cases/sample-zero.json": "ae16a36bd6bd283f7081475856306226eb4deab11592e6a2d82ef6dcc17eab05",
+    "golden/sample-golden.json": "2aa6e8d980bdab14843757d9581acd2aa435369a5c08c5d78250f5d7e688510b"
+  },
+  "version": 1
+}
