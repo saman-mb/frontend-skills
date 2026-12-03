@@ -85,6 +85,21 @@ curl -s localhost:8000/v1/chat/completions \
   -d '{"model":"<id>","messages":[{"role":"user","content":"hi"}],"max_tokens":64}'
 ```
 
+## Visualize tok/s
+
+- **Built-in dashboard:** open `http://127.0.0.1:8000/` → **Status → Serving Stats**.
+  Shows avg generation/prefill tok/s, tokens served, cache efficiency; filter by
+  model and toggle session/all-time. Polls live.
+- **Per-request sparkline:** `omlx-tps run "prompt" --model <id>` streams one
+  request and draws live tok/s, then prints the exact rate, tokens and TTFT.
+- **Live monitor (any client):** `omlx-tps watch [--model <id>]` polls the
+  server's counters every second and draws a rolling sparkline — run it in a
+  split pane while chatting or while pi/gateway traffic is flowing.
+- oMLX has **no Prometheus `/metrics`**, so `toptop --ai` will not show its
+  tok/s; use the dashboard or `omlx-tps`.
+
+`omlx-tps` lives at `scripts/omlx-tps.py` (symlink it into `~/.local/bin`).
+
 ## Settings that matter
 
 Per-model (`PUT …/settings`): `mtp_enabled`, `mtp_fixed_depth`,
